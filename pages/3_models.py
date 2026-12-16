@@ -1,0 +1,197 @@
+# pages/3_models.py
+import sys
+from pathlib import Path
+
+ROOT_DIR = Path(__file__).resolve().parents[1]
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
+
+import pandas as pd
+import plotly.express as px
+import plotly.graph_objects as go
+import streamlit as st
+
+from src.data import load_processed
+from src.models import (
+    diagnostics,
+    evaluate,
+    fit_final_model,
+    make_features,
+    seasonal_comparison,
+    structural_breaks_check,
+)
+
+# Базові продукти з різних груп: овочі, хліб, яйця, м'ясо, олія, цукор
+PRODUCTS = [
+    "Potatoes",
+    "Bread (high grade flour)",
+    "Eggs",
+    "Meat (chicken, whole)",
+    "Oil (sunflower)",
+    "Sugar",
+]
+
+st.set_page_config(page_title="Регресія та прогноз", layout="wide")
+st.title("Динаміка цін, регресія та прогноз інфляції")
+
+
+def show_chart(fig):
+    st.plotly_chart(fig, use_container_width=True)
+
+
+def show_table(data, **kwargs):
+    st.dataframe(data, width="stretch", **kwargs)
+
+
+def coef_table(model):
+    show_table(pd.DataFrame({"Коефіцієнт": model.params, "p-value": model.pvalues}).round(4))
+
+
+@st.cache_data
+def load_data():
+    prices, monthly, is_sample = load_processed()
+    return prices, monthly, is_sample
+
+
+df_prices, df, is_sample = load_data()
+if is_sample:
+    st.warning("Тестові дані, не для висновків у звіті.")
+df_feat = make_features(df)
+
+# 1. ДИНАМІКА
+st.header("1. Динаміка продовольчої інфляції, курсу та цін")
+
+col1, col2 = st.columns(2)
+with col1:
+    fig = px.line(df, x="date", y="cpi_mom", title="Місячна продовольча інфляція, %")
+    fig.add_hline(y=0, line_dash="dash", line_color="gray")
+    show_chart(fig)
+with col2:
+    show_chart(px.line(df, x="date", y="usd", title="Курс долара США (середній за місяць)"))
+
+top = df.nlargest(3, "cpi_mom")
+peaks_text = ", ".join(f"{d:%m.%Y} ({v:.1f}%)" for d, v in zip(top["date"], top["cpi_mom"]))
+season = df.groupby(df["date"].dt.month)["cpi_mom"].mean()
+st.markdown(
+    f"- Найбільші місячні стрибки інфляції: {peaks_text}.\n"
+    f"- Курс долара змінився з {df['usd'].iloc[0]:.1f} до {df['usd'].iloc[-1]:.1f} грн.\n"
+    f"- У середньому найнижча інфляція в місяці № {season.idxmin()} ({season.min():.2f}%), "
+    f"найвища в місяці № {season.idxmax()} ({season.max():.2f}%)."
+)
+
+st.subheader("Ціни основних продуктів та порівняння областей")
+prod = (
+    df_prices[df_prices["product"].isin(PRODUCTS)]
+    .groupby(["date", "product", "unit"], as_index=False)["price"]
+    .median()
+)
+prod["product_label"] = prod["product"] + " (" + prod["unit"] + ")"
+
+top_regions = df_prices["region"].value_counts().head(8).index
+regions = (
+    df_prices[df_prices["region"].isin(top_regions)]
+    .groupby(["date", "region"], as_index=False)["pct_change"]
+    .median()
+)
+
+col_p1, col_p2 = st.columns(2)
+with col_p1:
+    show_chart(px.line(prod, x="date", y="price", color="product_label",
+                       title="Медіанна ціна, грн за вказану одиницю"))
+with col_p2:
+    fig = px.line(regions, x="date", y="pct_change", color="region",
+                  title="Місячна зміна цін по областях (медіана), %")
+    fig.add_hline(y=0, line_dash="dash", line_color="gray")
+    show_chart(fig)
+st.caption("Показано 8 областей із найбільшою кількістю спостережень.")
+
+# 2. РЕГРЕСІЯ
+st.header("2. Регресійна модель")
+st.markdown("`cpi_mom ~ cpi_l1 + usd_l1 + usd_l2 + C(month)`")
+
+horizon = st.slider("Горизонт тестування (місяців)", 6, 24, 12)
+model, mae_model, mae_naive, train, test = evaluate(df_feat, horizon)
+diag = diagnostics(model)
+
+c1, c2, c3 = st.columns(3)
+c1.metric("MAE моделі", f"{mae_model:.3f}")
+c2.metric("MAE наївного прогнозу", f"{mae_naive:.3f}")
+c3.metric("R² (train)", f"{diag['r2']:.3f}")
+if mae_model < mae_naive:
+    st.success(f"Модель краща за наївний прогноз на {mae_naive - mae_model:.3f} в.п. MAE")
+else:
+    st.warning("Модель не перевершує наївний прогноз")
+
+mae_rolling, mae_season = seasonal_comparison(df_feat, horizon)
+st.markdown(
+    f"**Жорсткіша перевірка** (перенавчання щомісяця): MAE моделі **{mae_rolling:.3f}**, "
+    f"середнього цього ж місяця за минулі роки **{mae_season:.3f}**."
+)
+if mae_season <= mae_rolling:
+    st.warning("Сезонне середнє не гірше за модель: користь лагів і курсу на цьому тесті не підтверджена.")
+
+st.subheader("Коефіцієнти моделі")
+coef_table(model)
+
+# 3. ДІАГНОСТИКА
+st.header("3. Діагностика моделі та структурні злами")
+c4, c5, c6 = st.columns(3)
+c4.metric("Дарбін-Уотсон", f"{diag['dw']:.3f}")
+c5.metric("Breusch-Pagan p-value", f"{diag['bp_pvalue']:.4f}")
+c6.metric("Макс. VIF", f"{max(diag['vif'].values()):.2f}")
+
+resid = pd.DataFrame({
+    "date": train.loc[model.resid.index, "date"],
+    "residual": model.resid,
+})
+fig = px.scatter(resid, x="date", y="residual", title="Залишки моделі за датою")
+fig.add_hline(y=0, line_dash="dash", line_color="red")
+show_chart(fig)
+
+st.subheader("Структурні злами 2015 і 2022 років")
+sb_df, peaks_model = structural_breaks_check(df_feat, horizon)
+show_table(sb_df, hide_index=True)
+base_row, peaks_row = sb_df.iloc[0], sb_df.iloc[1]
+st.info(
+    f"З даммі на березень 2015 і березень 2022 коефіцієнт курсу usd_l1 змінюється "
+    f"з {base_row['usd_l1']:.3f} до {peaks_row['usd_l1']:.3f} (p = {peaks_row['p (usd_l1)']:.3f}). "
+    "Отже, оцінка впливу курсу чутлива до окремих шокових місяців."
+)
+
+# 4. ФАКТ vs ПРОГНОЗ
+st.header("4. Прогноз на 1 місяць уперед проти факту (тестовий період)")
+fig = go.Figure()
+fig.add_trace(go.Scatter(x=test["date"], y=test["cpi_mom"], name="Факт", mode="lines+markers"))
+fig.add_trace(go.Scatter(x=test["date"], y=model.predict(test), name="Прогноз моделі",
+                         mode="lines+markers"))
+fig.update_layout(xaxis_title="Дата", yaxis_title="cpi_mom, %")
+show_chart(fig)
+st.caption("Кожна точка використовує фактичну інфляцію попереднього місяця. "
+           "Це не оцінка точності прогнозу на 6 місяців.")
+
+# 5. ФІНАЛЬНА МОДЕЛЬ
+st.header("5. Фінальна модель і точковий прогноз")
+final_model = fit_final_model(df_feat)
+
+c7, c8, c9 = st.columns(3)
+c7.metric("Спостережень", len(df_feat))
+c8.metric("R²", f"{final_model.rsquared:.3f}")
+c9.metric("R² adj.", f"{final_model.rsquared_adj:.3f}")
+coef_table(final_model)
+
+st.subheader("Точковий прогноз на 6 місяців")
+last = df_feat.iloc[-1]
+future = pd.date_range(last["date"] + pd.DateOffset(months=1), periods=6, freq="MS")
+cpi, u1, u2 = last["cpi_mom"], last["usd_change"], df_feat["usd_change"].iloc[-2]
+forecasts = []
+for date in future:
+    X = pd.DataFrame({"cpi_l1": [cpi], "usd_l1": [u1], "usd_l2": [u2], "month": [date.month]})
+    cpi = float(final_model.predict(X).iloc[0])
+    forecasts.append(cpi)
+    u2, u1 = u1, 0  # стабільний курс: нульова місячна зміна
+
+forecast = pd.DataFrame({"date": future, "forecast_cpi_mom": forecasts})
+show_chart(px.line(forecast, x="date", y="forecast_cpi_mom", markers=True,
+                   title="Прогноз місячної інфляції за стабільного курсу, %"))
+show_table(forecast.round(2), hide_index=True)
+st.info("Точковий прогноз без довірчого інтервалу. Сценарії та квантилі є на сторінці симуляцій.")
