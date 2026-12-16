@@ -4,6 +4,12 @@ from scipy import stats
 from statsmodels.stats.multicomp import pairwise_tukeyhsd
 
 
+def fmt_p(p) -> str:
+    """p-значення для показу: дуже малі як < 0,001."""
+    p = float(p)
+    return "< 0,001" if p < 0.001 else f"{p:.3f}".replace(".", ",")
+
+
 def monthly_by_category(prices: pd.DataFrame) -> pd.DataFrame:
     """Одне медіанне значення зміни ціни на категорію та місяць."""
     df = prices.copy()
@@ -41,13 +47,16 @@ def compare_groups(df: pd.DataFrame, group: str, alpha: float = 0.05):
             "Група": str(name),
             "n": len(s),
             "W": round(float(w), 4),
-            "p (Шапіро–Вілк)": round(float(p), 4),
+            "p (Шапіро–Вілк)": fmt_p(p),
             "Нормальний розподіл": "Так" if p > alpha else "Ні",
         })
 
     table = pairwise_tukeyhsd(
         data["pct_change"].to_numpy(), data[group].astype(str).to_numpy(), alpha=alpha
     ).summary().data
+
+    tukey_df = pd.DataFrame(table[1:], columns=table[0])
+    tukey_df["p-adj"] = tukey_df["p-adj"].astype(float).map(fmt_p)
 
     summary = (
         data.groupby(group, as_index=False)["pct_change"]
@@ -60,7 +69,7 @@ def compare_groups(df: pd.DataFrame, group: str, alpha: float = 0.05):
         "levene_p": float(levene_p),
         "kruskal_p": float(kruskal_p),
         "shapiro_df": pd.DataFrame(rows),
-        "tukey_df": pd.DataFrame(table[1:], columns=table[0]),
+        "tukey_df": tukey_df,
         "summary_df": summary,
     }
 
