@@ -1,0 +1,51 @@
+date,region,market,category,product,unit,price,pct_change
+2024-01-01,Київська,Київ,cereals and tubers,Wheat flour,KG,22.31,
+2024-02-01,Київська,Київ,cereals and tubers,Wheat flour,KG,22.02,-1.2799682124809864
+2024-03-01,Київська,Київ,cereals and tubers,Wheat flour,KG,22.53,2.3009023916129134
+2024-04-01,Київська,Київ,cereals and tubers,Wheat flour,KG,23.14,2.6811294327824253
+2024-05-01,Київська,Київ,cereals and tubers,Wheat flour,KG,22.42,-3.102070377307664
+2024-06-01,Київська,Київ,cereals and tubers,Wheat flour,KG,22.01,-1.8043590137246435
+2024-07-01,Київська,Київ,cereals and tubers,Wheat flour,KG,22.25,1.0556808063345802
+2024-08-01,Київська,Київ,cereals and tubers,Wheat flour,KG,22.28,0.1675148153128303
+2024-09-01,Київська,Київ,cereals and tubers,Wheat flour,KG,22.45,0.7663976849914267
+2024-10-01,Київська,Київ,cereals and tubers,Wheat flour,KG,22.25,-0.9060878551471641
+2024-01-01,Харківська,Харків,milk and dairy,Milk,L,28.72,
+2024-02-01,Харківська,Харків,milk and dairy,Milk,L,29.39,2.3555838708579024
+2024-03-01,Харківська,Харків,milk and dairy,Milk,L,29.67,0.9320613951224299
+2024-04-01,Харківська,Харків,milk and dairy,Milk,L,30.57,3.054482413936066
+2024-05-01,Харківська,Харків,milk and dairy,Milk,L,31.1,1.7350186845040971
+2024-06-01,Харківська,Харків,milk and dairy,Milk,L,30.82,-0.9185849257664747
+2024-07-01,Харківська,Харків,milk and dairy,Milk,L,31.29,1.5375015681649895
+2024-08-01,Харківська,Харків,milk and dairy,Milk,L,30.94,-1.1177652016579942
+2024-09-01,Харківська,Харків,milk and dairy,Milk,L,31.73,2.5569006026145535
+2024-10-01,Харківська,Харків,milk and dairy,Milk,L,31.96,0.7001481780275043
+2024-01-01,Львівська,Львів,"meat, fish and eggs",Eggs,10,45.19,
+2024-02-01,Львівська,Львів,"meat, fish and eggs",Eggs,10,44.94,-0.5618590888078923
+2024-03-01,Львівська,Львів,"meat, fish and eggs",Eggs,10,46.4,3.2450826773480657
+2024-04-01,Львівська,Львів,"meat, fish and eggs",Eggs,10,46.63,0.49094103586240223
+2024-05-01,Львівська,Львів,"meat, fish and eggs",Eggs,10,46.6,-0.056655644326208954
+2024-06-01,Львівська,Львів,"meat, fish and eggs",Eggs,10,46.64,0.09573289902353732
+2024-07-01,Львівська,Львів,"meat, fish and eggs",Eggs,10,47.51,1.8646183711066966
+2024-08-01,Львівська,Львів,"meat, fish and eggs",Eggs,10,48.24,1.5308881287281473
+2024-09-01,Львівська,Львів,"meat, fish and eggs",Eggs,10,49.03,1.6254652231919797
+2024-10-01,Львівська,Львів,"meat, fish and eggs",Eggs,10,49.84,1.6616420060157733
+2024-01-01,Київська,Київ,oil and fats,Oil (sunflower),L,50.44,
+2024-02-01,Київська,Київ,oil and fats,Oil (sunflower),L,50.43,-0.012830032769239885
+2024-03-01,Київська,Київ,oil and fats,Oil (sunflower),L,50.32,-0.22448545814307552
+2024-04-01,Київська,Київ,oil and fats,Oil (sunflower),L,49.9,-0.8275454564957707
+2024-05-01,Київська,Київ,oil and fats,Oil (sunflower),L,50.92,2.031958845150994
+2024-06-01,Київська,Київ,oil and fats,Oil (sunflower),L,52.47,3.057944585441774
+2024-07-01,Київська,Київ,oil and fats,Oil (sunflower),L,52.78,0.5721050846902553
+2024-08-01,Київська,Київ,oil and fats,Oil (sunflower),L,52.31,-0.8803129539250554
+2024-09-01,Київська,Київ,oil and fats,Oil (sunflower),L,51.87,-0.8489624313824828
+2024-10-01,Київська,Київ,oil and fats,Oil (sunflower),L,52.96,2.1011855756494002
+2024-01-01,Харківська,Харків,vegetables and fruits,Cabbage,KG,11.25,
+2024-02-01,Харківська,Харків,vegetables and fruits,Cabbage,KG,11.46,1.8863085366103816
+2024-03-01,Харківська,Харків,vegetables and fruits,Cabbage,KG,11.4,-0.5310194145773939
+2024-04-01,Харківська,Харків,vegetables and fruits,Cabbage,KG,11.55,1.2643226461334311
+2024-05-01,Харківська,Харків,vegetables and fruits,Cabbage,KG,11.67,1.0333716182814534
+2024-06-01,Харківська,Харків,vegetables and fruits,Cabbage,KG,11.81,1.2373771934580224
+2024-07-01,Харківська,Харків,vegetables and fruits,Cabbage,KG,12.11,2.542857555896383
+2024-08-01,Харківська,Харків,vegetables and fruits,Cabbage,KG,12.26,1.2471910975493605
+2024-09-01,Харківська,Харків,vegetables and fruits,Cabbage,KG,12.53,2.1578271261437854
+2024-10-01,Харківська,Харків,vegetables and fruits,Cabbage,KG,12.64,0.9351581389777763
