@@ -11,7 +11,7 @@ import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
 
-from src.anova import run_all_anova
+from src.anova import fmt_p, run_all_anova
 from src.models import FORMULA, make_features, smf
 from src.simulate import cumulative, simulate
 
@@ -41,30 +41,31 @@ def show_anova():
         return
 
     c1, c2, c3, c4 = st.columns(4)
-    c1.metric("F-статистика", f"{res['f_stat']:.3f}")
-    c2.metric("p, ANOVA", f"{res['anova_p']:.4f}")
-    c3.metric("p, Краскела–Уолліса", f"{res['kruskal_p']:.4f}")
-    c4.metric("p, Левена", f"{res['levene_p']:.4f}")
+    c1.metric("F-статистика", f"{res['f_stat']:.3f}".replace(".", ","))
+    c2.metric("p, ANOVA", fmt_p(res["anova_p"]))
+    c3.metric("p, Краскела–Уолліса", fmt_p(res["kruskal_p"]))
+    c4.metric("p, Левена", fmt_p(res["levene_p"]))
 
     normal = (res["shapiro_df"]["Нормальний розподіл"] == "Так").all()
     classic = normal and res["levene_p"] > 0.05
     if not classic:
         st.info("Припущення ANOVA порушені, тому висновок за критерієм Краскела–Уолліса.")
     p = res["anova_p"] if classic else res["kruskal_p"]
+    ptxt = "p < 0,001" if p < 0.001 else f"p = {fmt_p(p)}"
     if p < 0.05:
-        st.success(f"p = {p:.4f} < 0,05: відмінності між групами значущі.")
+        st.success(f"{ptxt}: відмінності між групами значущі (поріг 0,05).")
     else:
-        st.warning(f"p = {p:.4f} ≥ 0,05: значущих відмінностей не виявлено.")
+        st.warning(f"{ptxt}: значущих відмінностей не виявлено (поріг 0,05).")
 
     fig = px.box(data, x=group, y="pct_change", points="all",
                  labels={group: "Група", "pct_change": "Місячна зміна ціни, %"})
     fig.update_xaxes(type="category")
-    st.plotly_chart(fig, use_container_width=True)
+    st.plotly_chart(fig)
     left, right = st.columns(2)
-    left.dataframe(res["summary_df"], hide_index=True, width="stretch")
-    right.dataframe(res["shapiro_df"], hide_index=True, width="stretch")
+    left.dataframe(res["summary_df"], hide_index=True)
+    right.dataframe(res["shapiro_df"], hide_index=True)
     with st.expander("Тест Тьюкі HSD"):
-        st.dataframe(res["tukey_df"], hide_index=True, width="stretch")
+        st.dataframe(res["tukey_df"], hide_index=True)
 
 
 def show_simulation():
@@ -85,7 +86,7 @@ def show_simulation():
         low, mid, high = np.quantile(total, [0.05, 0.5, 0.95])
         rows.append({"Сценарій": name, "5%": low, "Медіана": mid, "95%": high,
                      "Ймовірність > порогу, %": (total > limit).mean() * 100})
-    st.dataframe(pd.DataFrame(rows).round(1), hide_index=True, width="stretch")
+    st.dataframe(pd.DataFrame(rows).round(1), hide_index=True)
 
     # paths тут належить обраному сценарію (останньому в циклі)
     growth = (np.cumprod(1 + paths / 100, axis=1) - 1) * 100
@@ -98,7 +99,7 @@ def show_simulation():
     ])
     fig.update_layout(title="Обраний сценарій", xaxis_title="Місяць прогнозу",
                       yaxis_title="Накопичена інфляція, %")
-    st.plotly_chart(fig, use_container_width=True)
+    st.plotly_chart(fig)
 
 
 st.set_page_config(page_title="ANOVA та сценарії інфляції", layout="wide")
