@@ -58,7 +58,8 @@ def show_anova():
         st.warning(f"{ptxt}: значущих відмінностей не виявлено (поріг 0,05).")
 
     fig = px.box(data, x=group, y="pct_change", points="all",
-                 labels={group: "Група", "pct_change": "Місячна зміна ціни, %"})
+                 labels={group: "Категорія товарів" if group == "category" else "Місяць року",
+                         "pct_change": "Місячна зміна ціни, %"})
     fig.update_xaxes(type="category")
     st.plotly_chart(fig)
     left, right = st.columns(2)
