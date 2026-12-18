@@ -22,7 +22,8 @@ from scipy import stats
 
 DISTRIBUTIONS = ("norm", "t", "laplace")
 DIST_LABELS = {"norm": "Нормальний", "t": "Стьюдента", "laplace": "Лапласа"}
-DIST_COLORS = {"norm": "#1f77b4", "t": "#d62728", "laplace": "#2ca02c"}
+DIST_COLORS = {"norm": "#4da3ff", "t": "#ff6b6b", "laplace": "#5fd38d"}
+BG, FG, GRID = "#0E1117", "#FAFAFA", "#555b66"  # кольори темної теми Streamlit
 
 COLUMN_LABELS = {
     "group": "Група",
@@ -33,14 +34,14 @@ COLUMN_LABELS = {
     "std": "Ст. відхилення",
     "skew": "Асиметрія",
     "kurt": "Ексцес",
-    "mean_ci_lo": "Сер. ДІ low",
-    "mean_ci_hi": "Сер. ДІ high",
-    "var_ci_lo": "Дисп. ДІ (χ²) low",
-    "var_ci_hi": "Дисп. ДІ (χ²) high",
-    "var_boot_lo": "Дисп. ДІ (бутстреп) low",
-    "var_boot_hi": "Дисп. ДІ (бутстреп) high",
-    "skew_ci_lo": "Асим. ДІ low",
-    "skew_ci_hi": "Асим. ДІ high",
+    "mean_ci_lo": "Сер. ДІ (нижня)",
+    "mean_ci_hi": "Сер. ДІ (верхня)",
+    "var_ci_lo": "Дисп. ДІ (χ²) (нижня)",
+    "var_ci_hi": "Дисп. ДІ (χ²) (верхня)",
+    "var_boot_lo": "Дисп. ДІ (бутстреп) (нижня)",
+    "var_boot_hi": "Дисп. ДІ (бутстреп) (верхня)",
+    "skew_ci_lo": "Асим. ДІ (нижня)",
+    "skew_ci_hi": "Асим. ДІ (верхня)",
 }
 
 
@@ -126,14 +127,12 @@ def describe_table(df: pd.DataFrame, value="pct_change", by="category",
 
 def monthly_aggregate(df: pd.DataFrame, value="pct_change", date="date") -> pd.Series:
     #Медіана pct_change за місяць: один ряд замість тисяч залежних спостережень
-
     return df.dropna(subset=[value]).groupby(date)[value].median()
 
 
-#Підбір закону розподілу
+# Підбір закону розподілу
 def fit_distributions(x) -> dict:
     #Підганяє норм./Стьюдента/Лапласа методом максимальної правдоподібності
-
     x = clean(x)
     n = len(x)
     rows, params = [], {}
@@ -204,10 +203,31 @@ def summary_text(d: dict, fit: dict, label="усіх товарів") -> str:
     return " ".join(parts)
 
 
-#Графіки (matplotlib Figure без pyplot: працюють і в Streamlit, і для savefig)
+#Графіки
+def dark_style(fig: Figure) -> Figure:
+    fig.patch.set_facecolor(BG)
+    for ax in fig.axes:
+        ax.set_facecolor(BG)
+        ax.tick_params(colors=FG)
+        ax.xaxis.label.set_color(FG)
+        ax.yaxis.label.set_color(FG)
+        ax.title.set_color(FG)
+        for sp in ax.spines.values():
+            sp.set_color(GRID)
+        ax.grid(color=GRID, alpha=0.5)
+        leg = ax.get_legend()
+        if leg:
+            leg.get_frame().set_facecolor(BG)
+            leg.get_frame().set_edgecolor(GRID)
+            for t in leg.get_texts():
+                t.set_color(FG)
+    if fig._suptitle is not None:
+        fig._suptitle.set_color(FG)
+    return fig
+
+
 def plot_hist_fits(x, fit: dict, title="", clip=(0.5, 99.5)) -> Figure:
     #Гістограма з накладеними щільностями. clip - перцентилі для осі X
-    #(лише для відображення, підгонка робилась на всій вибірці)
     x = clean(x)
     n = len(x)
     fig = Figure(figsize=(8.5, 4.8))
@@ -219,7 +239,7 @@ def plot_hist_fits(x, fit: dict, title="", clip=(0.5, 99.5)) -> Figure:
     #нормуємо на всю вибірку, щоб площа відповідала щільностям
     ax.hist(inside, bins=bins, range=(lo, hi),
             weights=np.full(len(inside), 1 / (n * width)),
-            color="#bbbbbb", edgecolor="white", label="Дані")
+            color="#9aa3b2", edgecolor=BG, label="Дані")
     grid = np.linspace(lo, hi, 600)
     for name, p in fit["params"].items():
         ax.plot(grid, getattr(stats, name).pdf(grid, *p), lw=2,
@@ -229,9 +249,8 @@ def plot_hist_fits(x, fit: dict, title="", clip=(0.5, 99.5)) -> Figure:
     ax.set_title(title + (f"\n(вісь X обрізана за {clip[0]}–{clip[1]} перцентилями)" if clip else ""),
                  fontsize=10)
     ax.legend()
-    ax.grid(alpha=0.25)
     fig.tight_layout()
-    return fig
+    return dark_style(fig)
 
 
 def qq_points(x, name, params, n_points=1000):
@@ -260,17 +279,16 @@ def plot_qq(x, fit: dict, title="") -> Figure:
         theo, emp = qq_points(x, name, fit["params"][name])
         ax.scatter(theo, emp, s=8, color=DIST_COLORS[name], alpha=0.7)
         lim = (emp.min() - 0.05 * np.ptp(emp), emp.max() + 0.05 * np.ptp(emp))
-        ax.plot(lim, lim, "k--", lw=1)
+        ax.plot(lim, lim, "--", color=FG, lw=1)
         ax.set_xlim(lim)
         ax.set_ylim(lim)
         ax.set_title(DIST_LABELS[name] + (" ← найкращий" if name == fit["best"] else ""), fontsize=10)
         ax.set_xlabel("Теоретичні квантилі")
-        ax.grid(alpha=0.25)
     axes[0].set_ylabel("Емпіричні квантилі")
     if title:
         fig.suptitle(title, fontsize=11)
     fig.tight_layout()
-    return fig
+    return dark_style(fig)
 
 
 def plot_box_by_category(df: pd.DataFrame, value="pct_change", by="category") -> Figure:
@@ -280,19 +298,20 @@ def plot_box_by_category(df: pd.DataFrame, value="pct_change", by="category") ->
     groups.sort(key=lambda kv: np.median(kv[1]))
     fig = Figure(figsize=(8.5, 4.8))
     ax = fig.subplots()
-    ax.boxplot([v for _, v in groups], showfliers=False)  # без vert/labels: сумісно з усіма версіями
+    ax.boxplot([v for _, v in groups], showfliers=False,
+               boxprops=dict(color=FG), whiskerprops=dict(color=FG),
+               capprops=dict(color=FG), medianprops=dict(color="#ffb000", lw=2))
     ax.set_xticks(range(1, len(groups) + 1))
     ax.set_xticklabels([f"{k}\n(n={len(v)})" for k, v in groups], rotation=20, ha="right", fontsize=8)
-    ax.axhline(0, color="k", lw=0.8)
+    ax.axhline(0, color=FG, lw=0.8)
     ax.set_ylabel("Місячна зміна ціни, % (викиди не показано)")
-    ax.grid(alpha=0.25, axis="y")
     fig.tight_layout()
-    return fig
+    return dark_style(fig)
 
 
 #Експорт для звіту та презентації
 def export_results(df: pd.DataFrame, out_dir="reports/stats", alpha=0.05, n_boot=2000):
-    #Зберігає таблиці (CSV) та графіки (PNG) для звіту і слайдів
+    # Зберігає таблиці (CSV) та графіки (PNG) для звіту і слайдів
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
 
@@ -303,9 +322,12 @@ def export_results(df: pd.DataFrame, out_dir="reports/stats", alpha=0.05, n_boot
     fit["table"].to_csv(out / "fit_all.csv", index=False, encoding="utf-8-sig")
     fit_by_category(df).to_csv(out / "fit_by_category.csv", index=False, encoding="utf-8-sig")
 
-    plot_hist_fits(df["pct_change"], fit, "Усі товари").savefig(out / "hist_all.png", dpi=200)
-    plot_qq(df["pct_change"], fit, "Усі товари").savefig(out / "qq_all.png", dpi=200)
-    plot_box_by_category(df).savefig(out / "box_by_category.png", dpi=200)
+    plot_hist_fits(df["pct_change"], fit, "Усі товари").savefig(
+        out / "hist_all.png", dpi=200, facecolor=BG)
+    plot_qq(df["pct_change"], fit, "Усі товари").savefig(
+        out / "qq_all.png", dpi=200, facecolor=BG)
+    plot_box_by_category(df).savefig(
+        out / "box_by_category.png", dpi=200, facecolor=BG)
 
     text = summary_text(table.iloc[0].to_dict(), fit)
     (out / "summary.txt").write_text(text, encoding="utf-8")
