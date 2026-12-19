@@ -4,6 +4,24 @@ from scipy import stats
 from statsmodels.stats.multicomp import pairwise_tukeyhsd
 
 
+CATEGORY_UA = {
+    "cereals and tubers": "Зернові та бульби",
+    "milk and dairy": "Молочні продукти",
+    "meat, fish and eggs": "М’ясо, риба та яйця",
+    "oil and fats": "Олії та жири",
+    "vegetables and fruits": "Овочі та фрукти",
+    "pulses and nuts": "Бобові та горіхи",
+    "miscellaneous food": "Інші продукти",
+}
+MONTHS_UA = ["січень", "лютий", "березень", "квітень", "травень", "червень",
+             "липень", "серпень", "вересень", "жовтень", "листопад", "грудень"]
+TUKEY_COLUMNS = {
+    "group1": "Група 1", "group2": "Група 2", "meandiff": "Різниця середніх",
+    "p-adj": "p (скоригований)", "lower": "Нижня межа", "upper": "Верхня межа",
+    "reject": "Різниця значуща",
+}
+
+
 def fmt_p(p) -> str:
     """p-значення для показу: дуже малі як < 0,001."""
     p = float(p)
@@ -31,7 +49,7 @@ def monthly_overall(agg: pd.DataFrame) -> pd.DataFrame:
 def compare_groups(df: pd.DataFrame, group: str, alpha: float = 0.05):
     """ANOVA, Левен, Шапіро–Вілк, Краскел–Уолліс, Тьюкі. None, якщо даних замало."""
     data = df.dropna(subset=["pct_change", group])
-    grouped = list(data.groupby(group))
+    grouped = list(data.groupby(group, observed=True))
     if len(grouped) < 2 or min(len(g) for _, g in grouped) < 3:
         return None
 
@@ -45,8 +63,8 @@ def compare_groups(df: pd.DataFrame, group: str, alpha: float = 0.05):
         w, p = stats.shapiro(s)
         rows.append({
             "Група": str(name),
-            "n": len(s),
-            "W": round(float(w), 4),
+            "Спостережень": len(s),
+            "W (Шапіро–Вілк)": round(float(w), 3),
             "p (Шапіро–Вілк)": fmt_p(p),
             "Нормальний розподіл": "Так" if p > alpha else "Ні",
         })
@@ -57,10 +75,13 @@ def compare_groups(df: pd.DataFrame, group: str, alpha: float = 0.05):
 
     tukey_df = pd.DataFrame(table[1:], columns=table[0])
     tukey_df["p-adj"] = tukey_df["p-adj"].astype(float).map(fmt_p)
+    tukey_df["reject"] = tukey_df["reject"].map({True: "Так", False: "Ні"})
+    tukey_df = tukey_df.rename(columns=TUKEY_COLUMNS)
 
     summary = (
-        data.groupby(group, as_index=False)["pct_change"]
-        .agg(Кількість="count", Середнє="mean", Медіана="median", Стд_відхилення="std")
+        data.groupby(group, as_index=False, observed=True)["pct_change"]
+        .agg(**{"Кількість": "count", "Середнє, %": "mean", "Медіана, %": "median",
+                "Стандартне відхилення": "std"})
         .rename(columns={group: "Група"})
     )
     return {
@@ -76,7 +97,10 @@ def compare_groups(df: pd.DataFrame, group: str, alpha: float = 0.05):
 
 def run_all_anova(prices: pd.DataFrame, alpha: float = 0.05) -> dict:
     by_cat = monthly_by_category(prices)
+    by_cat["category"] = by_cat["category"].map(CATEGORY_UA).fillna(by_cat["category"])
     by_date = monthly_overall(by_cat)
+    by_date["month"] = pd.Categorical.from_codes(
+        by_date["month"] - 1, categories=MONTHS_UA, ordered=True)
     return {
         "category": (by_cat, compare_groups(by_cat, "category", alpha)),
         "month": (by_date, compare_groups(by_date, "month", alpha)),
