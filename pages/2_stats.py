@@ -84,7 +84,7 @@ with tab1:
         "помітно відрізняється від бутстрепу, нормальність порушена.")
     st.pyplot(plot_box_by_category(df))
 
-#2) гістограма
+#2) Гістограма
 scope = ["Усі"] + sorted(df["category"].unique())
 with tab2:
     pick = st.selectbox("Вибірка", scope, key="hist_pick")
@@ -100,7 +100,7 @@ with tab3:
     st.caption("Чим ближче точки до пунктирної діагоналі, тим краще закон описує дані. "
                "Відхилення на кінцях — важкі хвости.")
 
-#4) вибір закону
+#4) Вибір закону
 with tab4:
     fit_all = cached_fit(df["pct_change"])
     st.subheader("Усі товари")
@@ -113,7 +113,7 @@ with tab4:
     st.dataframe(fit_by_category(df).style.format(precision=2),
                  use_container_width=True, hide_index=True)
 
-#5) стійкість
+#5) Стійкість
 with tab5:
     st.markdown("Ринки й товари в межах одного місяця не є незалежними, тому класичні "
                 "інтервали можуть бути **завузькими**. Перевірка: один ряд — медіана "
@@ -122,7 +122,7 @@ with tab5:
     d_raw = describe(df["pct_change"], alpha, n_boot)
     d_mon = describe(monthly, alpha, n_boot)
     cmp = pd.DataFrame({
-        "Показник": ["n", "Середнє", "ДІ середнього: low", "ДІ середнього: high",
+        "Показник": ["n", "Середнє", "ДІ середнього (нижня)", "ДІ середнього (верхня)",
                      "Ст. відхилення", "Асиметрія"],
         "Усі рядки": [d_raw["n"], d_raw["mean"], d_raw["mean_ci_lo"], d_raw["mean_ci_hi"],
                       d_raw["std"], d_raw["skew"]],
